@@ -33,3 +33,27 @@ comes from authorized staff review, not client inputs or proof upload alone.
 
 Without a configured backend, enabled pages may report service errors at runtime.
 To pause those workflows set NEXT_PUBLIC_BACKEND_ENABLED=0 and rebuild.
+
+## Verify guest payment proofs after deployment
+
+Set the environment values above in the Vercel project for the environment
+being built. Use the public HTTPS address of the Django host, including
+`/api`, for `DJANGO_API_BASE_URL`. A developer’s localhost address is usable
+only when Next.js runs on that same machine. Build and deploy the updated
+`main` commit after setting the public variables.
+
+On a test booking, choose GCash or Maya and confirm the wallet mobile number,
+or choose QRPh. Click **Show payment instructions**. In the Network panel:
+
+1. `POST /api/payment-attempts` returns the chosen method and a pending
+   attempt with `proofStatus: "not_submitted"`, payee, account and deadline.
+2. The frontend loads the private QR at `/api/payment-attempts/<id>/qr`.
+   Send a PNG/JPEG and transaction reference using the proof form.
+3. `POST /api/payment-attempts/<id>/proof` returns the stored proof ID.
+   Reloading the same browser tab retrieves `proofStatus: "submitted"` for
+   that payment. The guest then waits for staff review.
+
+Vercel’s default function request limit is 4.5 MB including multipart
+overhead. A 4 MB image fits with room for form fields. To support the full
+5 MB image limit on Vercel, configure the larger request-body allowance on
+each Vercel function receiving the upload. See [Vercel request-body limits](https://vercel.com/docs/errors/function_payload_too_large).

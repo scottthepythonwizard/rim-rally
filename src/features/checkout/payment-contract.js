@@ -19,6 +19,15 @@ export const PAYMENT_METHODS = [
 
 export const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "cancelled", "unknown"];
 
+export function pendingProofStep(attempt, acceptedPaymentId) {
+  if (attempt?.status !== "pending") return null;
+  if (attempt.proofStatus === "rejected") return "rejected";
+  if (attempt.proofStatus === "submitted" || attempt.id === acceptedPaymentId) return "review";
+  const hasDestination = [attempt.payee, attempt.account].every((value) => typeof value === "string" && value.trim().length > 0);
+  const hasDeadline = typeof attempt.expiresAt === "string" && Number.isFinite(Date.parse(attempt.expiresAt));
+  return attempt.proofStatus === "not_submitted" && hasDestination && hasDeadline ? "upload" : "incomplete";
+}
+
 /** A verified payment alone does not establish a confirmed court booking. */
 export function canShowConfirmation(attempt) {
   return attempt?.status === "succeeded" && attempt.bookingStatus === "confirmed" && typeof attempt.bookingId === "string" && attempt.bookingId.length > 0;

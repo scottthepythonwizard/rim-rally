@@ -4,7 +4,7 @@ The frontend is runnable with mocks. No backend endpoints or database access are
 
 ## Setup and responsibilities
 
-`NEXT_PUBLIC_API_MODE=mock` (default) uses local fixtures through the scheduling service. Set `NEXT_PUBLIC_API_MODE=http` and `NEXT_PUBLIC_API_BASE_URL=https://your-api.example/api` in an untracked `.env.local` to connect the scheduling views to live GET endpoints. Restart Next.js after environment changes. The browser calls the API directly, so the backend must allow the frontend origin via CORS. No credentials or secrets belong in these public variables.
+For a deployed Django checkout, build with `NEXT_PUBLIC_BACKEND_ENABLED=1`, `NEXT_PUBLIC_API_MODE=server` and `NEXT_PUBLIC_API_BASE_URL=/api`. Set the private `DJANGO_API_BASE_URL` to the Django HTTPS API root. See [backend connection](BACKEND-CONNECTION.md). The browser uses the website’s own HTTPS origin. The legacy `http` mode also uses the configured API base and supports the same proof workflow. An absolute cross-origin API base requires Django CORS configuration. Select `mock` explicitly for isolated browser fixtures.
 
 Backend owns availability, court inventory, prices and peak rules, capacity, and later locking. Frontend owns selection and rendering. Displayed selection is not a reservation. Read-only public scheduling endpoints are assumed for Phase 2; agree on authentication before adding protected operations. Discovery remains the existing facility mock service and does not switch to HTTP yet.
 
