@@ -1,7 +1,6 @@
 # Connect the separate Django backend
 
-This repository contains no Django payment package, models, migrations or host.
-Run and publish the backend from its separate repository. The current frontend
+Run and publish Django from the backend team's repository. The frontend
 expects the compatibility endpoints used by src/services and src/server.
 
 Merge these values into the frontend environment; rebuild after changing public flags:
@@ -53,7 +52,26 @@ or choose QRPh. Click **Show payment instructions**. In the Network panel:
    Reloading the same browser tab retrieves `proofStatus: "submitted"` for
    that payment. The guest then waits for staff review.
 
-Vercel’s default function request limit is 4.5 MB including multipart
-overhead. A 4 MB image fits with room for form fields. To support the full
-5 MB image limit on Vercel, configure the larger request-body allowance on
-each Vercel function receiving the upload. See [Vercel request-body limits](https://vercel.com/docs/errors/function_payload_too_large).
+The file field accepts PNG and JPEG. The browser sends at most 4,000,000 image
+bytes to leave room for multipart fields under Vercel’s default 4.5 MB limit.
+Django checks image type, 16 megapixels, and 5 MiB before and after conversion
+to PNG. For oversized screenshots the browser preserves proportions and reduces
+resolution as needed. Guests can crop excess background if the receipt still
+cannot fit. Staff approval releases the guest's confirmed ticket.
+[Vercel request-body limits](https://vercel.com/docs/errors/function_payload_too_large)
+
+## Smart search and hosting
+
+The booking page sends only the guest's sentence to `POST /api/search`.
+Deploy Django with the `smart_search` app, its URL configuration and migrations
+(`python manage.py migrate`), and configure `OPENROUTER_API_KEY` and
+`OPENROUTER_MODEL` on Django. A choice from the results uses the existing
+hold endpoint. If the provider is busy or unavailable the manual schedule
+remains available.
+
+Set the same exact `STAFF_APP_ORIGIN` on Next.js and Django, including HTTPS.
+For a Seoul database select Seoul (`icn1`) under Vercel function regions on
+each Vercel project calling the backend or database. Set the public variables
+before building, then redeploy the updated frontend. The production build
+command verified locally is `npm run build -- --webpack`.
+[Vercel function regions](https://vercel.com/docs/functions/configuring-functions/region)

@@ -125,7 +125,7 @@ export default function useHoldFlow(context, onChanged, initialGuest) {
     return () => clearInterval(tick);
   }, [expire]);
 
-  async function mutate(slots, session) {
+  async function mutate(slots, session, nextStep = "selection") {
     if (busy.current || state.status === "uncertain" || state.status === "recovering") return;
     if (!slots.length && !session) return cancel();
     busy.current = true; dispatch({ type: "REQUEST" });
@@ -151,7 +151,7 @@ export default function useHoldFlow(context, onChanged, initialGuest) {
         if (sessionStorage.getItem(RECOVERY_KEY) === JSON.stringify(record)) sessionStorage.removeItem(RECOVERY_KEY);
         return;
       }
-      accept(hold, record); dispatch({ type: "STEP", step: "selection" });
+      accept(hold, record); dispatch({ type: "STEP", step: nextStep });
     } catch (error) {
       if (terminal(error)) expire();
       else if (definitive(error)) {

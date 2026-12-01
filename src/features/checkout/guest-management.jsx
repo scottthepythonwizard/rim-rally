@@ -4,6 +4,7 @@ import Image from "next/image";
 import { PAYMENT_RECOVERY } from "@/services/payments/payment-operations";
 import { STAFF_API_AVAILABLE } from "@/config/backend";
 import { UnavailableNotice } from "@/components/ui/backend-unavailable";
+import { prepareReceipt } from "./receipt-image";
 
 const field = "mt-2 min-h-11 w-full rounded-lg border border-ink/30 p-3 text-base";
 const button = "mt-4 min-h-11 rounded-full border border-ink px-6 text-sm disabled:opacity-40";
@@ -27,7 +28,7 @@ export default function GuestManagement(props) {
   return STAFF_API_AVAILABLE ? <ActiveGuestManagement {...props} /> : <UnavailableNotice />;
 }
 
-function ActiveGuestManagement({ payment, bookingId, proofStep, onProofAccepted, onUpdated }) {
+function ActiveGuestManagement({ payment, bookingId, proofStep, onProofAccepted, onProofError, onUpdated }) {
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState("");
   const guard = useRef(false), errorMessage = useRef(null);
   useEffect(() => { if (error) errorMessage.current?.focus(); }, [error]);
@@ -37,11 +38,18 @@ function ActiveGuestManagement({ payment, bookingId, proofStep, onProofAccepted,
     if (!proof && !window.confirm("Send this cancellation request to staff? Your place stays reserved until staff process it.")) return;
     const form = event.currentTarget;
     guard.current = true; setBusy(true); setError(""); setMessage("");
+    if (proof) onProofError("");
     try {
       const record = JSON.parse(sessionStorage.getItem(PAYMENT_RECOVERY) || "null");
       if (!record?.credential) throw new Error("Use the browser tab where you made this booking.");
       const body = new FormData(form);
-      const response = await fetch(endpoint(proof ? `/payment-attempts/${payment.id}/proof` : `/bookings/${bookingId || payment.reservationId}/cancellations`), {
+      if (proof) {
+        const reference = String(body.get("reference") || "").trim();
+        if (!reference || reference.length > 120) throw new Error("Enter a transaction reference of 1–120 characters.");
+        body.set("reference", reference);
+        body.set("proof", await prepareReceipt(form.elements.proof.files[0]));
+      }
+      const response = await fetch(endpoint(proof ? `/payment-attempts/${encodeURIComponent(payment.id)}/proof` : `/bookings/${bookingId || payment.reservationId}/cancellations`), {
         method: "POST", headers: { "X-Guest-Recovery": record.credential, ...(proof ? {} : { "Content-Type": "application/json" }) },
         body: proof ? body : JSON.stringify({ reason: body.get("reason") }),
       });
@@ -51,18 +59,25 @@ function ActiveGuestManagement({ payment, bookingId, proofStep, onProofAccepted,
         throw new Error(data?.error?.message || fallback);
       }
       if (proof) {
-        if (typeof data?.id !== "string" || !data.id.trim()) throw new Error("The service did not confirm receipt. Check payment status before retrying the upload.");
-        onProofAccepted(payment.id);
-      } else setMessage("Cancellation requested. Staff will review it and any refund decision.");
-      form.reset(); onUpdated?.();
-    } catch (e) { setError(e instanceof TypeError ? "Connection interrupted. Check payment status, then retry if your proof is still needed." : e.message || "Unable to send your request. Please try again."); }
+        await onProofAccepted(payment.id);
+      } else {
+        setMessage("Cancellation requested. Staff will review it and any refund decision.");
+        onUpdated?.();
+      }
+      form.reset();
+    } catch (e) {
+      const report = proof ? onProofError : setError;
+      report(e instanceof TypeError ? "Connection interrupted. Check payment status before retrying." : e.message || "Unable to send your request. Please try again.");
+    }
     finally { guard.current = false; setBusy(false); }
   }
   return <div className="no-print mt-6 space-y-5 border-t border-ink/25 pt-6">
-    {proofStep === "review" && <p role="status" className="text-sm">Submitted — waiting for staff review.</p>}
+    {proofStep === "review" && <p role="status" className="text-sm">Staff have received your proof. Review can take up to 24 hours. {Number.isFinite(Date.parse(payment.expiresAt)) && <>Review deadline: {new Date(payment.expiresAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })} · Manila.</>}</p>}
+    {proofStep === "checking" && <p role="status" className="text-sm">Receipt sent. Checking its status with the facility…</p>}
     {proofStep === "upload" && <><PaymentInstructions payment={payment} />
     <section><h3 className="font-editorial text-xl">Payment proof</h3><p className="mt-2 text-sm">Upload proof after paying using the facility’s payment instructions. Uploading proof does not confirm payment.</p>
-      <form onSubmit={(e) => send(e, true)}><fieldset disabled={busy}><label className="mt-3 block text-sm">PNG or JPEG (up to 5 MB)<input className={field} type="file" name="proof" accept="image/jpeg,image/png" required onChange={(event) => event.target.setCustomValidity(event.target.files?.[0]?.size > 5 * 1024 * 1024 ? "Choose a PNG or JPEG up to 5 MB." : "")} /></label><label className="mt-3 block text-sm">Payment transaction reference<input name="reference" required maxLength={120} autoComplete="off" spellCheck={false} autoCapitalize="none" className={field} /></label><button className={button}>{busy ? "Sending…" : "Upload payment proof"}</button></fieldset></form>
+      <p className="mt-2 text-xs">Upload within the 10-minute payment window, before the deadline above. Large screenshots are resized on your device.</p>
+      <form onSubmit={(e) => send(e, true)}><fieldset disabled={busy}><label className="mt-3 block text-sm">PNG or JPEG receipt<input className={field} type="file" name="proof" accept="image/jpeg,image/png" required /></label><label className="mt-3 block text-sm">Payment transaction reference<input name="reference" required maxLength={120} autoComplete="off" spellCheck={false} autoCapitalize="none" className={field} /></label><button className={button}>{busy ? "Sending…" : "Upload payment proof"}</button></fieldset></form>
     </section></>}
     {(bookingId || payment?.reservationId) && <details><summary className="min-h-11 cursor-pointer py-3 text-sm underline">Request cancellation</summary><form onSubmit={(e) => send(e, false)}><fieldset disabled={busy}><label className="block text-sm">Cancellation reason<textarea name="reason" required maxLength={1000} className={field} /></label><p className="mt-2 text-sm">Staff confirm cancellations. Paid bookings require a refund decision.</p><button className={button}>{busy ? "Sending…" : "Send cancellation request"}</button></fieldset></form></details>}
     {message && <p role="status" className="text-sm">{message}</p>}{error && <p ref={errorMessage} tabIndex={-1} role="alert" className="text-sm">{error}</p>}

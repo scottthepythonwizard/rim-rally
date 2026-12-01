@@ -6,6 +6,7 @@ import { PAYMENT_RECOVERY } from "@/services/payments/payment-operations";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/features/checkout/receipt-image", () => ({ prepareReceipt: (file) => file }));
 vi.mock("@/config/backend", () => ({ bookingApiAvailable: () => true, STAFF_API_AVAILABLE: true }));
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); sessionStorage.clear(); });
@@ -18,6 +19,7 @@ for (const mode of ["http", "server"]) {
     const attempt = { ...record, currency: "PHP", status: "pending", bookingStatus: "none", proofStatus: "not_submitted", payee: "Facility", account: "Test wallet", expiresAt: "2030-01-01T10:00:00Z", serverNow: "2030-01-01T09:00:00Z" };
     sessionStorage.setItem(PAYMENT_RECOVERY, JSON.stringify(record));
     let uploads = 0;
+    let checkedAfterUpload = false;
     vi.stubGlobal("fetch", vi.fn(async (path, options) => {
       if (path.endsWith("/qr")) return new Response(new Blob());
       if (path.endsWith("/proof")) {
@@ -27,19 +29,24 @@ for (const mode of ["http", "server"]) {
         uploads++;
         return uploads === 1 ? new Response("Request too large", { status: 413 }) : Response.json({ id: "stored-proof" });
       }
-      // A poll can still return the pre-upload state after Django accepts the file.
+      if (uploads === 2) {
+        checkedAfterUpload = true;
+        return Response.json({ ...attempt, proofStatus: "submitted" });
+      }
       return Response.json(attempt);
     }));
     render(<PaymentStatus record={record} />);
     const picker = await screen.findByLabelText(/PNG or JPEG/);
     expect(picker).toHaveAttribute("type", "file");
+    fireEvent.change(picker, { target: { files: [new File(["test"], "receipt.png", { type: "image/png" })] } });
     const send = screen.getByRole("button", { name: "Upload payment proof" });
     fireEvent.change(screen.getByLabelText("Payment transaction reference"), { target: { value: "TEST-123" } });
     fireEvent.submit(send.form);
     expect(await screen.findByText(/Choose a smaller PNG/)).toBeVisible();
     expect(picker).toBeEnabled();
     fireEvent.submit(send.form);
-    expect(await screen.findByRole("heading", { name: "Awaiting staff payment review" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Pending verification" })).toBeVisible();
+    expect(checkedAfterUpload).toBe(true);
     expect(screen.queryByLabelText(/PNG or JPEG/)).toBeNull();
     expect(uploads).toBe(2);
   });

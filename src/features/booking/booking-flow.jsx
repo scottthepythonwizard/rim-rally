@@ -8,6 +8,7 @@ import { PAYMENT_RECOVERY } from "@/services/payments/payment-operations";
 import DateNavigation from "./date-navigation";
 import BookingMatrix, { SlotLegend } from "./booking-matrix";
 import OpenPlay from "./open-play";
+import SmartSearch from "./smart-search";
 import PriceSummary from "./price-summary";
 import { addDays, manilaDate, money, normalizeOptions, selectable, toggleSlot, totalAmount } from "./scheduling";
 import useHoldFlow from "./use-hold-flow";
@@ -50,6 +51,7 @@ function ActiveBookingFlow({ facility, serverNow }) {
   const [draftPayment, setDraftPayment] = useState(undefined);
   const [draftGuest, setDraftGuest] = useState(undefined);
   const [checkout, setCheckout] = useState(null);
+  const [searchPick, setSearchPick] = useState(null);
   const [recoveryReady, setRecoveryReady] = useState(false);
   useEffect(() => {
     let active = true;
@@ -68,10 +70,11 @@ function ActiveBookingFlow({ facility, serverNow }) {
   }, [serverNow]);
   const today = manilaDate(clock);
   const options = normalizeOptions(params, today);
-  function change(changes) {
+  function change(changes, pick = null) {
+    setSearchPick(pick);
     setDraftGuest(undefined); setDraftPayment(undefined);
     const next = { ...options, ...changes };
-    if (changes.sport && changes.sport !== options.sport) next.court = `${changes.sport}-1`;
+    if (!changes.court && changes.sport && changes.sport !== options.sport) next.court = `${changes.sport}-1`;
     const query = new URLSearchParams({ sport: next.sport, date: next.date, mode: next.mode, court: next.court });
     if (next.scenario !== "normal") query.set("scenario", next.scenario);
     window.history.pushState(null, "", `?${query}`);
@@ -87,12 +90,12 @@ function ActiveBookingFlow({ facility, serverNow }) {
     <div role="group" aria-label="Booking type" className="mt-7 flex gap-6 border-b border-ink/15 font-editorial text-sm">{[["court", "Court reservation"], ["open-play", "Open Play"]].map(([mode, name]) => <button type="button" key={mode} aria-pressed={options.mode === mode} onClick={() => change({ mode })} className={`min-h-12 border-b-2 py-3 ${mode === options.mode ? "border-ink font-medium" : "border-transparent text-ink/60 hover:text-ink"}`}>{name}</button>)}</div>
     <div className="mt-7"><DateNavigation date={options.date} today={today} onChange={(date) => change({ date })} /></div>
     <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => change({ date: addDays(today, 1) })} className="min-h-11 rounded-full border border-ink/15 px-4 text-xs hover:bg-tan">Tomorrow</button><p className="flex items-center px-1 text-[11px] text-ink/60">Choose a date, then select a court and time.</p></div>
-    <ScheduleScope key={scope} {...{ facility, options, change }} initialNow={clock} initialGuest={draftGuest} initialPayment={draftPayment} onCheckout={(record, input) => { setDraftGuest(input.guest); setDraftPayment(input); setCheckout({ record, input }); }} />
+    <ScheduleScope key={scope} {...{ facility, options, change, searchPick }} clearPick={() => setSearchPick(null)} initialNow={clock} initialGuest={draftGuest} initialPayment={draftPayment} onCheckout={(record, input) => { setDraftGuest(input.guest); setDraftPayment(input); setCheckout({ record, input }); }} />
     {process.env.NEXT_PUBLIC_API_MODE === "mock" && <details className="mt-10 border-t border-ink/15 pt-5 text-xs"><summary className="min-h-11 cursor-pointer py-3 text-ink/60">Demo availability scenarios</summary><label className="mt-3 flex flex-wrap items-center gap-3">Preview state<select aria-label="Demo scenario" value={options.scenario} onChange={(event) => change({ scenario: event.target.value })} className="min-h-11 rounded-lg border border-ink/20 bg-paper px-4">{[["normal", "Normal availability"], ["sold-out", "Fully booked"], ["empty", "No schedules"], ["error", "Service error"], ["slow", "Slow response"], ["malformed", "Unexpected response"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><p className="mt-3 text-ink/60">Illustrative inventory and prices. These controls affect this preview only.</p></details>}
   </div>;
 }
 
-function ScheduleScope({ facility, options, change, initialNow, onCheckout, initialGuest, initialPayment }) {
+function ScheduleScope({ facility, options, change, searchPick, clearPick, initialNow, onCheckout, initialGuest, initialPayment }) {
   const [view, dispatchRequest] = useReducer(requestReducer, { status: "loading", data: null, error: null });
   const [selectionMessage, setSelectionMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -103,6 +106,16 @@ function ScheduleScope({ facility, options, change, initialNow, onCheckout, init
   const refreshAvailability = useCallback(() => setAttempt((value) => value + 1), []);
   const flow = useHoldFlow(holdContext, refreshAvailability, initialGuest);
   const selection = { slots: flow.hold?.slots || [], session: flow.hold?.session || null };
+
+  useEffect(() => {
+    if (flow.busy || !searchPick || searchPick.sport !== sport) return;
+    const { result } = searchPick;
+    if (result.date !== date || result.type !== mode) return;
+    clearPick();
+    if (flow.hold) return;
+    const slots = (result.slotIds || []).map((id) => ({ id, courtId: result.courtId }));
+    void flow.mutate(slots, result.type === "open-play" ? { id: result.sessionId } : null, "details");
+  }, [flow, searchPick, clearPick, sport, date, mode]);
 
   useEffect(() => {
     let active = true;
@@ -158,6 +171,7 @@ function ScheduleScope({ facility, options, change, initialNow, onCheckout, init
   const amount = selection.session ? selection.session.amount : totalAmount(selection.slots);
   const selectedCount = selection.slots.length || (selection.session ? 1 : 0);
   return <>
+    {process.env.NEXT_PUBLIC_API_MODE !== "mock" && flow.step === "selection" && !flow.hold && <SmartSearch disabled={flow.busy || Boolean(searchPick)} onPick={(sport, result) => change({ sport, mode: result.type, date: result.date, court: result.courtId || `${sport}-1` }, { sport, result })} />}
     <div className="sticky top-0 z-20 mt-5 bg-paper pt-2" role="region" aria-label="Hold status">
       {(flow.hold || flow.busy) && <HoldCountdown remaining={flow.remaining} status={flow.status} hasHold={Boolean(flow.hold)} verified={flow.verified} />}
       {flow.message && <p role={/recovered|cancelled/.test(flow.message) ? "status" : "alert"} className="mb-4 rounded-lg border border-ink/25 bg-tan/50 px-4 py-3 text-xs leading-6">{flow.message}</p>}
@@ -165,7 +179,7 @@ function ScheduleScope({ facility, options, change, initialNow, onCheckout, init
     </div>
     <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_290px] xl:grid-cols-[minmax(0,1fr)_310px]">
       {flow.step === "details" ? <GuestDetails flow={flow} /> : flow.step === "review" ? <GuestReview flow={flow} onCheckout={onCheckout} initialPayment={initialPayment} /> :
-      <section aria-label={mode === "court" ? "Court schedule" : "Open Play sessions"} className="min-w-0">
+      <section id="manual-booking" tabIndex={-1} aria-label={mode === "court" ? "Court schedule" : "Open Play sessions"} className="min-w-0">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           {mode === "court" && courts.length > 0 ? <label className="flex items-center gap-3 text-xs">Court<select aria-label="Choose court" value={courtId} disabled={flow.busy} onChange={async (event) => { const value = event.target.value; if (await flow.cancel()) { setSelectionMessage(""); change({ court: value }); } }} className="min-h-11 max-w-full rounded-lg border border-ink/20 bg-paper px-3">{courts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}</select></label> : <p className="font-editorial text-sm">{mode === "open-play" ? "Find your people. Join a session." : "Hourly availability"}</p>}
           <button type="button" disabled={view.status === "loading"} onClick={() => setAttempt((value) => value + 1)} className="min-h-11 text-xs underline underline-offset-4 disabled:opacity-40">Refresh availability</button>

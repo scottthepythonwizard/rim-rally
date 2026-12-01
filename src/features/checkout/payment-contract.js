@@ -22,7 +22,8 @@ export const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "cancelled", 
 export function pendingProofStep(attempt, acceptedPaymentId) {
   if (attempt?.status !== "pending") return null;
   if (attempt.proofStatus === "rejected") return "rejected";
-  if (attempt.proofStatus === "submitted" || attempt.id === acceptedPaymentId) return "review";
+  if (attempt.proofStatus === "submitted") return "review";
+  if (attempt.id === acceptedPaymentId) return "checking";
   const hasDestination = [attempt.payee, attempt.account].every((value) => typeof value === "string" && value.trim().length > 0);
   const hasDeadline = typeof attempt.expiresAt === "string" && Number.isFinite(Date.parse(attempt.expiresAt));
   return attempt.proofStatus === "not_submitted" && hasDestination && hasDeadline ? "upload" : "incomplete";

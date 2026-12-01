@@ -11,21 +11,23 @@ export function normalizeError(body, status = 0) {
   const messages = { 409: "Availability changed. Please refresh and choose again.", 422: "Please check your selection and try again.", 429: "Too many requests. Wait a moment and try again." };
   const fieldErrors = source.fieldErrors && typeof source.fieldErrors === "object" ? source.fieldErrors : Object.fromEntries(Object.entries(source).filter(([key, value]) => !["detail", "message", "code"].includes(key) && (Array.isArray(value) || typeof value === "string")).map(([key, value]) => [key, Array.isArray(value) ? value.join(" ") : value]));
   const detail = typeof source.message === "string" ? source.message : typeof source.detail === "string" ? source.detail : "";
-  return new ApiError(typeof source.code === "string" ? source.code : `HTTP_${status || "NETWORK"}`, status >= 400 && status < 500 && detail ? detail : messages[status] || (Object.keys(fieldErrors).length ? "Check the highlighted fields." : "We couldn’t load the schedule. Please try again."), {
+  const error = new ApiError(typeof source.code === "string" ? source.code : `HTTP_${status || "NETWORK"}`, status >= 400 && status < 500 && detail ? detail : messages[status] || (Object.keys(fieldErrors).length ? "Check the highlighted fields." : "We couldn’t load the schedule. Please try again."), {
     fieldErrors,
     retryable: status === 0 || status === 429 || status >= 500,
     requestId: typeof source.requestId === "string" ? source.requestId : undefined,
   });
+  error.status = status;
+  return error;
 }
 
-export async function requestJson(path, { signal, method = "GET", body, headers = {} } = {}) {
+export async function requestJson(path, { signal, method = "GET", body, headers = {}, timeoutMs = 15000 } = {}) {
   if (!STAFF_API_AVAILABLE) throw new ApiError("TEMPORARILY_UNAVAILABLE", UNAVAILABLE_MESSAGE);
   const timeout = new AbortController();
   const abort = () => timeout.abort();
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   signal?.addEventListener("abort", abort, { once: true });
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; timeout.abort(); }, 15000);
+  const timer = setTimeout(() => { timedOut = true; timeout.abort(); }, timeoutMs);
   try {
     const base = process.env.NEXT_PUBLIC_API_MODE === "http" ? process.env.NEXT_PUBLIC_API_BASE_URL : (process.env.NEXT_PUBLIC_API_BASE_URL || "/api");
     if (!base) throw new ApiError("CONFIGURATION", "The schedule service is not configured.");
