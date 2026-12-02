@@ -46,6 +46,9 @@ describe("acknowledged temporary holds", () => {
     const results = await Promise.allSettled([engine.create(input(8), options()), engine.create(input(8), options("guest-b", "request-b"))]);
     expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
     expect(results.find((item) => item.status === "rejected").reason.code).toBe("CONFLICT");
+    const otherGuest = results[0].status === "fulfilled" ? "guest-b" : "guest-a";
+    const refreshed = await engine.overlay(mockAvailability(context), otherGuest);
+    expect(refreshed.courts[0].slots[0]).toMatchObject({ status: "held", heldByYou: false });
   });
   it("rejects a conflicting update without modifying the acknowledged selection", async () => {
     const { engine } = fixture(); const original = await engine.create(input(8), options());

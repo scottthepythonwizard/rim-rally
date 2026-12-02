@@ -47,12 +47,14 @@ export default function useHoldFlow(context, onChanged, initialGuest) {
     if (contextKey(hold.context) !== record.contextKey) throw new ApiError("INVALID_RESPONSE", "The hold did not match your selected court or date. Check your hold before continuing.");
     if (Date.parse(hold.expiresAt) <= Date.parse(hold.serverNow)) throw new ApiError("HOLD_EXPIRED", "Your hold has expired.");
     if (acknowledged.current?.id === hold.id && Date.parse(hold.expiresAt) > Date.parse(acknowledged.current.expiresAt)) throw new ApiError("INVALID_RESPONSE", "The service changed your hold deadline unexpectedly. Check your hold before continuing.");
+    const changed = acknowledged.current?.id !== hold.id || acknowledged.current.revision !== hold.revision;
     acknowledged.current = hold;
     anchor.current = { serverTime: Date.parse(hold.serverNow), monotonicTime: performance.now() };
     save({ context: hold.context, contextKey: record.contextKey, credential: record.credential, id: hold.id });
     if (active.current) {
       setRemaining(remainingMs(hold.expiresAt, anchor.current, performance.now()));
-      dispatch({ type: "ACK", hold, credential: record.credential, message }); onChanged();
+      dispatch({ type: "ACK", hold, credential: record.credential, message });
+      if (changed) onChanged();
     }
     return hold;
   }, [save, onChanged]);
