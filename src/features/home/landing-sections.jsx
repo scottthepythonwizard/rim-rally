@@ -1,4 +1,6 @@
-/* eslint-disable @next/next/no-img-element -- Local SVG placeholders; photography will be supplied by the user. */
+import Image from "next/image";
+import hero from "@/assets/images/hero page pic.jpg";
+import clubBanner from "@/assets/images/maps-rim-rally.jpg";
 import Link from "next/link";
 import { BrandMark } from "@/components/layout/brand";
 import { Arrow, ButtonLink, Eyebrow } from "@/components/ui/primitives";
@@ -7,7 +9,7 @@ import NoticeButton from "@/components/ui/notice-button";
 export function Hero() {
   return <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-tan">
     <div className="absolute inset-y-0 right-0 hidden w-[58%] md:block">
-      <img width={1000} height={1000} src="/images/placeholder.svg" alt="Hero image placeholder" fetchPriority="high" className="h-full w-full object-cover object-center [mask-image:linear-gradient(to_right,transparent,black_38%)]" />
+      <Image src={hero} sizes="(min-width: 768px) 58vw, 100vw" alt="Four pickleball players touching paddles across the net" fetchPriority="high" className="h-full w-full object-cover object-[center_35%] [mask-image:linear-gradient(to_right,transparent,black_15%)]" />
     </div>
     <div className="relative mx-auto grid max-w-7xl md:min-h-[620px] md:grid-cols-2">
       <div className="flex flex-col items-center justify-center px-6 pt-14 pb-12 text-center md:px-12 md:py-20">
@@ -20,7 +22,7 @@ export function Hero() {
           <ButtonLink href="/book/rim-and-rally?mode=open-play" outline>View open play</ButtonLink>
         </div>
       </div>
-      <img width={1000} height={1000} src="/images/placeholder.svg" alt="Hero image placeholder" className="aspect-square w-full object-cover md:hidden" />
+      <Image src={hero} sizes="(min-width: 768px) 58vw, 100vw" alt="Four pickleball players touching paddles across the net" className="aspect-square w-full object-cover object-[center_35%] md:hidden" />
     </div>
   </section>;
 }
@@ -36,7 +38,7 @@ export function CourtDiscovery({ courts }) {
       <div className="mt-10 grid gap-10 md:grid-cols-2 md:gap-6">
         {courts.map((court) => <article key={court.id}>
           <Link href={`/book/rim-and-rally?sport=${court.sport}`} className="group relative block overflow-hidden rounded-t-[24px]" aria-label={`Check availability for ${court.name}`}>
-            <img width={1000} height={1000} src={court.image} alt={court.alt} loading="lazy" className="aspect-square w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />
+            <Image sizes="(min-width: 768px) 50vw, 100vw" src={court.image} alt={court.alt} loading="lazy" className="aspect-square w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />
             <span className="absolute top-4 right-4 rounded-full bg-paper px-4 py-2 font-editorial text-xs">{court.label}</span>
           </Link>
           <Eyebrow className="mt-5 text-[8px]">A good game starts here</Eyebrow>
@@ -67,9 +69,11 @@ export function LocationSection() {
     <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2 md:gap-20">
       <div><Eyebrow>Where to play</Eyebrow><h2 id="location-title" className="mt-4 text-5xl leading-none font-bold tracking-[-0.045em]">FIND THE HUB.</h2><p className="mt-6 max-w-sm text-sm leading-7">One welcoming space for competitive runs, casual rallies, and everyone in between. Why choose one when you can have both?</p>
         <dl className="mt-7 border-t border-ink/20 text-xs"><div className="grid grid-cols-[64px_1fr] gap-4 border-b border-ink/20 py-4"><dt className="text-[9px] uppercase">Location</dt><dd className="font-editorial leading-6">Carlos Trinidad Ave, Salitran IV, Dasmariñas, Philippines</dd></div><div className="grid grid-cols-[64px_1fr] gap-4 border-b border-ink/20 py-4"><dt className="text-[9px] uppercase">Hours</dt><dd className="font-editorial leading-6">Daily, 8:00 AM–12:00 midnight</dd></div><div className="grid grid-cols-[64px_1fr] gap-4 border-b border-ink/20 py-4"><dt className="text-[9px] uppercase">Also on</dt><dd className="font-editorial leading-6">ReClub</dd></div></dl>
-        <ButtonLink href="/facilities/rim-and-rally" className="mt-5">Plan your visit <Arrow /></ButtonLink>
+        <ButtonLink href="https://maps.app.goo.gl/bhzM5QUiDkqFbiwYA" className="mt-5">Plan your visit <Arrow /></ButtonLink>
       </div>
-      <img width={1000} height={1000} src="/images/placeholder.svg" alt="Facility image placeholder" loading="lazy" className="aspect-square w-full rounded-2xl object-cover" />
+      <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-2xl">
+        <Image src={clubBanner} fill sizes="(min-width: 432px) 384px, calc(100vw - 48px)" alt="Rim & Rally Pickleball Club banner hanging on the court fence" className="object-cover object-[center_10%]" />
+      </div>
     </div>
   </section>;
 }
