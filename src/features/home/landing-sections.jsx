@@ -4,7 +4,6 @@ import clubBanner from "@/assets/images/maps-rim-rally.jpg";
 import Link from "next/link";
 import { BrandMark } from "@/components/layout/brand";
 import { Arrow, ButtonLink, Eyebrow } from "@/components/ui/primitives";
-import NoticeButton from "@/components/ui/notice-button";
 
 export function Hero() {
   return <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-tan">
@@ -57,8 +56,7 @@ export function MembershipSection() {
       <div className="border border-ink/30 p-7 md:p-9">
         <div className="grid grid-cols-2 gap-4 border-b border-ink/20 pb-6"><div><p className="font-editorial text-3xl">₱1,600</p><p className="mt-2 text-xs text-ink/75">per month · without shirt</p></div><div><p className="font-editorial text-3xl">₱1,800</p><p className="mt-2 text-xs text-ink/75">per month · with club shirt</p></div></div>
         <ul className="my-6 divide-y divide-ink/20 text-xs leading-5 text-ink"><li className="py-3">— Unlimited open play for one month</li><li className="py-3">— Free Rim & Rally sticker for your gate pass</li><li className="py-3">— Priority access to club activities and events</li><li className="py-3">— Privilege to represent Rim & Rally in tournaments</li></ul>
-        <NoticeButton title="Membership is coming" className="bg-tan text-ink">Explore membership <Arrow /></NoticeButton>
-        <p className="mt-4 text-[10px] text-ink/75">Prototype pricing. Membership sales are not available.</p>
+        <ButtonLink href="https://docs.google.com/forms/d/e/1FAIpQLScyJd7fXHlDux9rJaJ9-jTCsyUZGRvgcrpsmlI7247zxKN_-g/viewform" outline className="bg-tan text-ink hover:bg-tan hover:opacity-70">Register here <Arrow /></ButtonLink>
       </div>
     </div>
   </section>;
